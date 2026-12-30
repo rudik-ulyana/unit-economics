@@ -346,7 +346,7 @@ $('#res').innerHTML=`<p class="sm"><b>${weight(p)[1]} · ${fm(weight(p)[0],4)} �
 $('#dres').innerHTML=d?`<div class="dn"><b>${fm(d.d,1)}</b><span>кг/м³ — расчётная плотность</span></div><p class="sm">Коробок <b>${d.nb}</b> · объём <b>${fm(d.V,3)} м³</b> · вес <b>${fm(d.Wt,2)} кг</b>${N(E(p,'bkg'))>0?'':' (проверь упаковку)'}</p>`:'<p class="sm">Укажи штук в коробке и габариты коробки — плотность посчитается по количеству в партии. Данные из «Размера» подставляются сами, если они там есть.</p>'}
 function row({p,c}){const[l1,...r]=(p.name||'').split('\n');
 return`<tr data-id="${p.id}"><td><div class="nm" data-open>${ph(p)}<div><b>${esc(l1||'Без названия')}</b><small>${esc((p.size||r.join(' ')).replace(/\n/g,' · ').trim())}</small></div></div></td>
-<td class="lk">${lk(p)}</td><td><input class="cell" type="text" inputmode="decimal" data-n data-k="buy" value="${nv(c.buy)}" ${p.linked?'disabled':''}></td>
+<td class="lk">${lk(p)}</td><td><input class="cell" type="text" inputmode="decimal" data-n data-k="buy" value="${nv(c.buy)}" ${p.linked?'title="Цена из подбора. Измените её, чтобы зафиксировать вручную"':''}></td>
 <td><input class="cell" type="text" inputmode="decimal" data-n data-k="qty" value="${nv(p.qty)}"></td><td><input class="cell" type="text" inputmode="decimal" data-n data-k="ff" value="${nv(p.ff)}"></td><td class="n" data-c="cost">${rub(c.cost)}</td>
 <td class="n"><span data-c="after">${rub(c.after)}</span><small data-c="batch">закуп ${rub(c.batch)}</small></td><td><input class="cell" type="text" inputmode="decimal" data-n data-k="price" value="${nv(p.price)}"></td><td><input class="cell" type="text" inputmode="decimal" data-n data-k="com" value="${nv(c.rate)}" ${p.typeRow?'disabled':''}></td>
 <td class="${cl('profit',c)}" data-c="profit">${rub(c.profit)}</td><td class="${cl('mar',c)}" data-c="mar">${pc(c.mar)}</td><td class="${cl('roi',c)}" data-c="roi">${pc(c.roi)}</td>
@@ -537,9 +537,20 @@ function mvOpen(){$('#mpl').innerHTML=S.main.map(g=>`<button data-mpick="${g.id}
 function mvClose(){MV=null;$('#mp').hidden=true}
 function open(id){sel=id;$('#dr').scrollTop=0;(cur=='china'?drawerC:drawer)(find(id));$('#ov').classList.add('on')}
 function close(){$('#ov').classList.remove('on');sel=null;render()}
-document.addEventListener('input',e=>{const t=e.target,k=t.dataset.f;if(t.id=='rate'||t.id=='comm'){const v=pn(t.value);if(v!==undefined){S.cfg[t.id]=v||0;touch('china');renderC()}return}if(t.classList.contains('cc')){const tr=t.closest('tr'),p=find(tr.dataset.id);if(t.dataset.n!==undefined){const v=pn(t.value);if(v===undefined)return;p[t.dataset.k]=v===null?'':v}else p[t.dataset.k]=t.value;touch('china');updC(tr,p);kpisC();return}if(t.classList.contains('cell')){const tr=t.closest('tr'),p=find(tr.dataset.id);const v=pn(t.value);if(v===undefined)return;p[t.dataset.k]=v||0;touch(cur);upd(tr,calc(p));kpis();return}if(!k||!sel)return;const p=find(sel);if(t.dataset.n!==undefined){const v=pn(t.value);if(v===undefined)return;p[k]=v===null?(['spp','backA','backB'].includes(k)?'':0):v}else p[k]=t.value;touch(cur);renderRes();render()});
+document.addEventListener('input',e=>{const t=e.target,k=t.dataset.f;if(t.id=='rate'||t.id=='comm'){const v=pn(t.value);if(v!==undefined){S.cfg[t.id]=v||0;touch('china');renderC()}return}if(t.classList.contains('cc')){const tr=t.closest('tr'),p=find(tr.dataset.id);if(t.dataset.n!==undefined){const v=pn(t.value);if(v===undefined)return;p[t.dataset.k]=v===null?'':v}else p[t.dataset.k]=t.value;touch('china');updC(tr,p);kpisC();return}if(t.classList.contains('cell')){const tr=t.closest('tr'),p=find(tr.dataset.id);const v=pn(t.value);if(t.dataset.k==='buy'&&p.linked){
+ upd(tr,calc(Number.isFinite(v)&&v>0?{...p,linked:false,buy:v}:p));return
+}if(v===undefined)return;p[t.dataset.k]=v||0;touch(cur);upd(tr,calc(p));kpis();return}if(!k||!sel)return;const p=find(sel);if(t.dataset.n!==undefined){const v=pn(t.value);if(v===undefined)return;p[k]=v===null?(['spp','backA','backB'].includes(k)?'':0):v}else p[k]=t.value;touch(cur);renderRes();render()});
 document.addEventListener('change',e=>{const t=e.target;
- if(0){}
+ if(t.matches('.cell[data-k="buy"]')){
+ const tr=t.closest('tr'),p=find(tr.dataset.id);
+ if(!p?.linked)return;
+ const v=pn(t.value),auto=quote(p);
+ if(Number.isFinite(v)&&v>0&&v!==auto){
+  p.buy=v;p.linked=false;t.removeAttribute('title');touch(cur);
+  toast('Закупка зафиксирована вручную. Вернуть связь можно в карточке товара')
+ }
+ t.value=nv(calc(p).buy);upd(tr,calc(p));kpis()
+}
  else if(t.id=='pf'&&t.files[0]){const r=new FileReader;r.onload=()=>{const im=new Image;im.onload=()=>{const c=document.createElement('canvas'),s=Math.min(1,140/Math.max(im.width,im.height));c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);const p=find(sel);p.photo=c.toDataURL('image/jpeg',.62);p.pz=1;p.px=0;p.py=0;p.pf='cover';touch(cur);(cur=='china'?drawerC:drawer)(p);render();peOpen()};im.src=r.result};r.readAsDataURL(t.files[0])}
 });
 document.addEventListener('click',async e=>{const t=e.target,g=s=>t.closest(s);
@@ -576,7 +587,12 @@ $('#pfr').addEventListener('pointermove',e=>{if(!pdr||!PE)return;const r=$('#pfr
 ['pointerup','pointercancel'].forEach(v=>$('#pfr').addEventListener(v,()=>{pdr=null}));
 $('#pzr').addEventListener('input',e=>{PE.z=+e.target.value;peClamp();peApply()});
 function commitRen(){if(ren==null)return;const g=pgs().find(x=>x.id==ren),e=$('#pgn'),v=e?e.value.trim():'';ren=null;if(g&&v&&v!==g.name){g.name=v.slice(0,40);touch(cur)}render()}
-document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.code=='KeyK'){e.preventDefault();const q=$('#q');q.focus();q.select();return}if(e.target.id=='pgn'){if(e.key=='Enter')e.target.blur();else if(e.key=='Escape'){ren=null;render()}return}if(e.key=='Escape'&&MV){mvClose();return}if(e.key=='Escape'&&PE){peClose();return}if(e.key=='Escape'&&sel)close()});
+document.addEventListener('keydown',e=>{
+ if(e.target.matches?.('.cell[data-k="buy"]')&&!e.isComposing){
+  if(e.key==='Enter'){e.target.blur();return}
+  if(e.key==='Escape'){const p=find(e.target.closest('tr').dataset.id);if(p?.linked){e.target.value=nv(quote(p));e.target.blur();upd(e.target.closest('tr'),calc(p));return}}
+ }
+if((e.metaKey||e.ctrlKey)&&e.code=='KeyK'){e.preventDefault();const q=$('#q');q.focus();q.select();return}if(e.target.id=='pgn'){if(e.key=='Enter')e.target.blur();else if(e.key=='Escape'){ren=null;render()}return}if(e.key=='Escape'&&MV){mvClose();return}if(e.key=='Escape'&&PE){peClose();return}if(e.key=='Escape'&&sel)close()});
 document.addEventListener('focusout',e=>{if(e.target.id=='pgn')commitRen()});
 document.addEventListener('dblclick',e=>{const b=e.target.closest('[data-pg]');if(b){setPid(b.dataset.pg);ren=b.dataset.pg;render()}});
 document.addEventListener('mouseup',e=>{const t=e.target;if(t.tagName!='INPUT'||t.type!='text'||t.selectionStart!==t.selectionEnd)return;if(t.scrollWidth>t.clientWidth+1&&e.clientX>t.getBoundingClientRect().left+t.clientWidth*0.6){const n=t.value.length;t.setSelectionRange(n,n)}});
